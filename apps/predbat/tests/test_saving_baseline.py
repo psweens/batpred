@@ -268,10 +268,45 @@ def _test_real_data():
     return failed
 
 
+# The days _test_predbat_update() runs as. Its scenario joins a session on the next working day, and sessions are only
+# listed three days ahead, so it needs a working day that starts within that. The day before a run of weekend days and
+# bank holidays has none (from 24 December 2026 the next working day is five days away), so the scenario is built on
+# fixed days and not on the day the suite happens to run on.
+PREDBAT_UPDATE_DAYS = (
+    date(2026, 7, 1),  # A Wednesday in summer time: the session is tomorrow at 17:00
+    date(2026, 11, 11),  # A Wednesday in winter time
+    date(2026, 11, 13),  # A Friday: Monday 17:00 is more than three days ahead, so the session is Monday's first half hour
+)
+
+
 def _test_predbat_update(my_predbat):
     """
+    update_saving_session_baseline() and update_saving_session_reward() give the same result whatever day the
+    suite runs on: the scenario runs once for each of PREDBAT_UPDATE_DAYS, with the fixture's clock moved to that day.
+    """
+    failed = False
+    if my_predbat is None:
+        return failed
+    saved = {name: getattr(my_predbat, name) for name in ("now_utc", "midnight_utc")}
+    try:
+        for day in PREDBAT_UPDATE_DAYS:
+            # The fixture's own time of day, on the given day
+            my_predbat.midnight_utc = localize(my_predbat.local_tz, datetime.combine(day, datetime.min.time()))
+            my_predbat.now_utc = my_predbat.midnight_utc + timedelta(minutes=my_predbat.minutes_now)
+            if _predbat_update_scenario(my_predbat):
+                print("ERROR: the update_saving_session_baseline() scenario failed with the clock on {}".format(day))
+                failed = True
+    finally:
+        for name, value in saved.items():
+            setattr(my_predbat, name, value)
+    return failed
+
+
+def _predbat_update_scenario(my_predbat):
+    """
     update_saving_session_baseline() records history, excludes announced session days, persists the
-    record through Storage and publishes the upcoming session's baseline.
+    record through Storage and publishes the upcoming session's baseline. Everything is placed relative to
+    my_predbat.now_utc, which the caller sets.
     """
     import tempfile
 

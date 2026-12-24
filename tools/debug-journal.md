@@ -980,6 +980,7 @@ What a report or log shows, and where to start. Where a symptom belongs to one i
 - **`HAInterface.get_history()` does not normalise its times** — a naive `now` from an injected clock raises `can't subtract offset-naive and offset-aware` and the history cache silently stops refreshing (PR #6481).
 - **Build test dates from Predbat's clock** (`my_predbat.midnight_utc`) and pin both clocks; storage-cache expiry uses the real clock.
 - **`create_predbat()` pins `now_utc` to noon of the real day** (`FIXTURE_MINUTES_NOW`) while `now_utc_real`/`midnight_utc` follow the host: a stub with absolute dates goes red from a fixed date, and wall clock minus `now_utc` is negative in the morning. Pin `now_utc` and restore it in a `finally` (PR #6245, PR #6674).
+- **The fixture's date is still the host's**, so a scenario built from the calendar passes or fails by the day it runs. One that needs "the next working day" within N days fails before a run of weekend days and bank holidays: `saving_baseline` went red on about seven days a year (24 December 2026: five days to the next working day, sessions listed three days ahead). Pin the date as well (`midnight_utc` with `now_utc`), on named days that reach each branch, and sweep a year of start dates to check.
 - **`minutes_now = 0` hides time-of-day bugs**.
 - **`timedelta.seconds` wraps into [0, 86399]** — use `abs((a - b).total_seconds())`.
 - **`strptime_aware()` raises on a string with no offset**, so naive handling after a `%z` parse is dead code.
